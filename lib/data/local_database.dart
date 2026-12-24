@@ -2,6 +2,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/account.dart';
+import '../models/cargo.dart';
 
 class LocalDatabase {
   late final Future<Database> _database = _open();
@@ -61,6 +62,34 @@ class LocalDatabase {
         whereArgs: [account.id],
       );
       if (updated == 0) await transaction.insert('accounts', values);
+    });
+  }
+
+  Future<void> replaceCargoSnapshot(List<Cargo> cargos) async {
+    final db = await _database;
+    await db.transaction((transaction) async {
+      final batch = transaction.batch();
+      batch.delete('cargos');
+      for (final cargo in cargos) {
+        batch.insert('cargos', {
+          'id': cargo.id,
+          'owner_id': cargo.ownerId,
+          'track_code': cargo.trackCode,
+          'description': cargo.description,
+          'weight_kg': cargo.weightKg,
+          'price': cargo.price,
+          'status': cargo.status.name,
+          'created_at': cargo.createdAt.millisecondsSinceEpoch,
+        });
+        for (final entry in cargo.history.entries) {
+          batch.insert('status_history', {
+            'cargo_id': cargo.id,
+            'status': entry.key.name,
+            'changed_at': entry.value.millisecondsSinceEpoch,
+          });
+        }
+      }
+      await batch.commit(noResult: true);
     });
   }
 }

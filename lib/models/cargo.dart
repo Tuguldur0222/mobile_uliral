@@ -20,6 +20,7 @@ class Cargo {
     this.status = CargoStatus.registered,
     this.weightKg,
     this.price,
+    this.history = const {},
   });
 
   final String id;
@@ -30,4 +31,5 @@ class Cargo {
   final CargoStatus status;
   final double? weightKg;
   final int? price;
+  final Map<CargoStatus, DateTime> history;
 }

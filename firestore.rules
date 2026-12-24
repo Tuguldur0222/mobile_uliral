@@ -14,5 +14,69 @@ service cloud.firestore {
         && request.resource.data.phone.matches('^[6-9][0-9]{7}$')
         && request.auth.token.email == request.resource.data.phone + '@cargo.invalid';
     }
+
+    function isUser() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'user';
+    }
+
+    function cargoPath(id) {
+      return /databases/$(database)/documents/cargos/$(id);
+    }
+
+    function codePath(code) {
+      return /databases/$(database)/documents/trackCodes/$(code);
+    }
+
+    function validCargoText(data) {
+      return data.trackCode is string
+        && data.trackCode.matches('^[A-Z0-9]{8,20}$')
+        && data.description is string
+        && data.description.size() > 0
+        && data.description.size() <= 500;
+    }
+
+    match /cargos/{id} {
+      allow get, list: if request.auth != null && resource.data.ownerId == request.auth.uid;
+      allow create: if isUser()
+        && request.resource.data.keys().hasOnly([
+          'ownerId', 'trackCode', 'description', 'weightKg', 'price', 'status', 'createdAt', 'history'
+        ])
+        && request.resource.data.ownerId == request.auth.uid
+        && validCargoText(request.resource.data)
+        && request.resource.data.status == 'registered'
+        && request.resource.data.weightKg == null
+        && request.resource.data.price == null
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.history.keys().hasOnly(['registered'])
+        && request.resource.data.history.registered == request.time
+        && getAfter(codePath(request.resource.data.trackCode)).data.cargoId == id;
+      allow update: if isUser() && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'registered'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trackCode', 'description'])
+        && validCargoText(request.resource.data)
+        && getAfter(codePath(request.resource.data.trackCode)).data.cargoId == id
+        && (resource.data.trackCode == request.resource.data.trackCode
+          || !existsAfter(codePath(resource.data.trackCode)));
+      allow delete: if isUser() && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'registered'
+        && !existsAfter(codePath(resource.data.trackCode));
+    }
+
+    match /trackCodes/{code} {
+      allow get: if isUser();
+      allow create: if isUser()
+        && request.resource.data.keys().hasOnly(['cargoId'])
+        && request.resource.data.cargoId is string
+        && getAfter(cargoPath(request.resource.data.cargoId)).data.ownerId == request.auth.uid
+        && getAfter(cargoPath(request.resource.data.cargoId)).data.trackCode == code
+        && getAfter(cargoPath(request.resource.data.cargoId)).data.status == 'registered';
+      allow delete: if isUser()
+        && get(cargoPath(resource.data.cargoId)).data.ownerId == request.auth.uid
+        && get(cargoPath(resource.data.cargoId)).data.trackCode == code
+        && get(cargoPath(resource.data.cargoId)).data.status == 'registered'
+        && (!existsAfter(cargoPath(resource.data.cargoId))
+          || getAfter(cargoPath(resource.data.cargoId)).data.trackCode != code);
+    }
   }
 }

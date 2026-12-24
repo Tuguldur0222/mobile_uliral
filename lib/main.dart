@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'data/auth_repository.dart';
+import 'data/cargo_repository.dart';
 import 'data/local_database.dart';
 import 'providers/auth_provider.dart';
 import 'router.dart';
@@ -37,13 +38,15 @@ Future<void> main() async {
     runApp(const _SetupScreen('Firebase-ийн тохиргоог уншиж чадсангүй.'));
     return;
   }
+  final database = LocalDatabase();
   runApp(
     CargoApp(
       repository: FirebaseAuthRepository(
         FirebaseAuth.instance,
         FirebaseFirestore.instance,
-        LocalDatabase(),
+        database,
       ),
+      cargos: FirebaseCargoRepository(FirebaseFirestore.instance, database),
     ),
   );
 }
@@ -52,10 +55,12 @@ class CargoApp extends StatefulWidget {
   const CargoApp({
     super.key,
     required this.repository,
+    required this.cargos,
     this.initialLocation = '/',
   });
 
   final AuthRepository repository;
+  final CargoRepository cargos;
   final String initialLocation;
 
   @override
@@ -83,8 +88,11 @@ class _CargoAppState extends State<CargoApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _auth,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _auth),
+        Provider<CargoRepository>.value(value: widget.cargos),
+      ],
       child: MaterialApp.router(
         title: 'Миний Карго',
         debugShowCheckedModeBanner: false,

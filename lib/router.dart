@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'models/account.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth_screen.dart';
+import 'screens/my_cargos_screen.dart';
 
 GoRouter createRouter(AuthProvider auth, {String initialLocation = '/'}) {
   return GoRouter(
@@ -32,7 +33,11 @@ GoRouter createRouter(AuthProvider auth, {String initialLocation = '/'}) {
       ),
       GoRoute(
         path: '/home',
-        builder: (_, _) => const _HomeScreen(title: 'Миний ачаа'),
+        builder: (_, _) {
+          final account = auth.account;
+          if (account == null) return const _RestoreScreen();
+          return MyCargosScreen(key: ValueKey(account.id), account: account);
+        },
       ),
       GoRoute(
         path: '/admin',
