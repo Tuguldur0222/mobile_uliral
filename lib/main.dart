@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -15,11 +16,14 @@ import 'router.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const useEmulator =
+      kDebugMode && bool.fromEnvironment('CARGO_FIREBASE_EMULATOR');
   const apiKey = String.fromEnvironment('FIREBASE_API_KEY');
   const appId = String.fromEnvironment('FIREBASE_APP_ID');
   const projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
   const senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
-  if ([apiKey, appId, projectId, senderId].any((value) => value.isEmpty)) {
+  if (!useEmulator &&
+      [apiKey, appId, projectId, senderId].any((value) => value.isEmpty)) {
     runApp(
       const _SetupScreen('Firebase-ийн тохиргоог README заавраар оруулна уу.'),
     );
@@ -27,13 +31,24 @@ Future<void> main() async {
   }
   try {
     await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: apiKey,
-        appId: appId,
-        messagingSenderId: senderId,
-        projectId: projectId,
-      ),
+      options: useEmulator
+          ? const FirebaseOptions(
+              apiKey: 'local-emulator-key',
+              appId: '1:1234567890:android:1234567890abcdef',
+              messagingSenderId: '1234567890',
+              projectId: 'demo-minii-cargo',
+            )
+          : const FirebaseOptions(
+              apiKey: apiKey,
+              appId: appId,
+              messagingSenderId: senderId,
+              projectId: projectId,
+            ),
     );
+    if (useEmulator) {
+      await FirebaseAuth.instance.useAuthEmulator('10.0.2.2', 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator('10.0.2.2', 8085);
+    }
   } catch (_) {
     runApp(const _SetupScreen('Firebase-ийн тохиргоог уншиж чадсангүй.'));
     return;
